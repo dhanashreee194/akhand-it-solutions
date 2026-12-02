@@ -198,6 +198,7 @@
         node.removeAttribute("data-aos");
       });
       copy.removeAttribute("data-aos");
+      copy.classList.add("service-clone");
       serviceRow.appendChild(copy);
     });
     serviceRow.classList.add("service-track");
