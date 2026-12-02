@@ -1967,12 +1967,61 @@ body.light .tech-marquee span {
   }
 }
 
+.reveal {
+  position: relative;
+  transform: translateY(28px);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.is-in {
+  transform: none;
+}
+
+.reveal-line {
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 154, 69, 0.95), transparent);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.reveal.is-in .reveal-line {
+  transform: scaleX(1);
+}
+
+.reveal-pieces > *:not(.reveal-line) {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.is-in .reveal-pieces > *:not(.reveal-line) {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal.is-in .reveal-pieces > *:not(.reveal-line):nth-child(2) { transition-delay: 0.08s; }
+.reveal.is-in .reveal-pieces > *:not(.reveal-line):nth-child(3) { transition-delay: 0.16s; }
+.reveal.is-in .reveal-pieces > *:not(.reveal-line):nth-child(4) { transition-delay: 0.24s; }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .reveal,
+  .reveal-pieces > *:not(.reveal-line) {
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   .service-track {

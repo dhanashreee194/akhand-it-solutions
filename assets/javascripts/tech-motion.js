@@ -241,6 +241,40 @@
     });
   }
 
+  if (!reduceMotion && "IntersectionObserver" in window) {
+    var blocks = document.querySelectorAll(".studio-band, #main > section, #main > .section, #footer");
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-in");
+        seen.unobserve(entry.target);
+      });
+    }, { threshold: 0.14, rootMargin: "0px 0px -8% 0px" });
+
+    Array.prototype.forEach.call(blocks, function (block) {
+      var line = document.createElement("span");
+      line.className = "reveal-line";
+      line.setAttribute("aria-hidden", "true");
+      block.insertBefore(line, block.firstChild);
+
+      var kids = Array.prototype.filter.call(block.children, function (child) {
+        return !child.classList.contains("reveal-line");
+      });
+      var host = block;
+      if (kids.length === 1) {
+        var only = kids[0];
+        host = only.classList.contains("container") ? only : (only.querySelector(".container") || only);
+      }
+      host.classList.add("reveal-pieces");
+
+      var rect = block.getBoundingClientRect();
+      var onScreen = rect.top < window.innerHeight * 0.86 && rect.bottom > 40;
+      block.classList.add("reveal");
+      if (onScreen) block.classList.add("is-in");
+      else seen.observe(block);
+    });
+  }
+
   var chatAnswers = [
     {
       q: "What do you do?",
