@@ -31,178 +31,20 @@
     }
   }
 
-  var audio = null;
-  var soundOn = false;
   var energy = 0;
-
-  function paintSoundButton(button, on) {
-    button.classList.toggle("is-on", on);
-    button.setAttribute("aria-pressed", on ? "true" : "false");
-    button.setAttribute("aria-label", on ? "Mute sound" : "Play sound");
-    button.innerHTML = on
-      ? '<i class="bi bi-volume-up-fill"></i>'
-      : '<i class="bi bi-volume-mute-fill"></i>';
-  }
-
-  function ensureAudio() {
-    if (audio) return audio;
-    var AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    var context = new AudioCtx();
-    var master = context.createGain();
-    master.gain.value = 0;
-    var analyser = context.createAnalyser();
-    analyser.fftSize = 256;
-    master.connect(analyser);
-    analyser.connect(context.destination);
-
-    var noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
-    var noiseData = noiseBuffer.getChannelData(0);
-    for (var n = 0; n < noiseData.length; n++) noiseData[n] = Math.random() * 2 - 1;
-
-    var tone = context.createBiquadFilter();
-    tone.type = "bandpass";
-    tone.frequency.value = 1600;
-    tone.Q.value = 0.8;
-    tone.connect(master);
-
-    var steps = [
-      { kick: 1, hat: 1, blip: 0 },
-      { kick: 0, hat: 0, blip: 0 },
-      { kick: 0, hat: 1, blip: 1 },
-      { kick: 0, hat: 0, blip: 0 },
-      { kick: 0, hat: 1, blip: 0 },
-      { kick: 0, hat: 0, blip: 1 },
-      { kick: 0, hat: 1, blip: 0 },
-      { kick: 0, hat: 1, blip: 0 },
-      { kick: 1, hat: 1, blip: 0 },
-      { kick: 0, hat: 0, blip: 1 },
-      { kick: 0, hat: 1, blip: 0 },
-      { kick: 0, hat: 0, blip: 0 },
-      { kick: 0, hat: 1, blip: 1 },
-      { kick: 0, hat: 0, blip: 0 },
-      { kick: 1, hat: 1, blip: 0 },
-      { kick: 0, hat: 0, blip: 1 }
-    ];
-    var tones = [880, 1174.66, 1567.98, 987.77];
-    var step = 0;
-    var toneStep = 0;
-
-    function pulse(time, freq, type, peak, dur, dest) {
-      var osc = context.createOscillator();
-      var amp = context.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, time);
-      amp.gain.setValueAtTime(0.0001, time);
-      amp.gain.exponentialRampToValueAtTime(peak, time + 0.006);
-      amp.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-      osc.connect(amp);
-      amp.connect(dest);
-      osc.start(time);
-      osc.stop(time + dur + 0.02);
-    }
-
-    var timer = window.setInterval(function () {
-      if (!soundOn || context.state !== "running") return;
-      var now = context.currentTime + 0.03;
-      var hit = steps[step % steps.length];
-      step += 1;
-      if (hit.kick) {
-        var kick = context.createOscillator();
-        var kickAmp = context.createGain();
-        kick.type = "sine";
-        kick.frequency.setValueAtTime(170, now);
-        kick.frequency.exponentialRampToValueAtTime(46, now + 0.09);
-        kickAmp.gain.setValueAtTime(0.2, now);
-        kickAmp.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-        kick.connect(kickAmp);
-        kickAmp.connect(master);
-        kick.start(now);
-        kick.stop(now + 0.15);
-        pulse(now, 55, "sine", 0.08, 0.07, master);
-      }
-      if (hit.hat) {
-        var src = context.createBufferSource();
-        var hatFilter = context.createBiquadFilter();
-        var hatAmp = context.createGain();
-        src.buffer = noiseBuffer;
-        hatFilter.type = "highpass";
-        hatFilter.frequency.value = 7200;
-        hatAmp.gain.setValueAtTime(0.045, now);
-        hatAmp.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
-        src.connect(hatFilter);
-        hatFilter.connect(hatAmp);
-        hatAmp.connect(master);
-        src.start(now);
-        src.stop(now + 0.04);
-      }
-      if (hit.blip) {
-        pulse(now, tones[toneStep % tones.length], "square", 0.035, 0.05, tone);
-        toneStep += 1;
-      }
-    }, 132);
-
-    audio = { context: context, master: master, analyser: analyser, bins: new Uint8Array(analyser.frequencyBinCount), timer: timer };
-    return audio;
-  }
-
-  function setSound(on) {
-    var engine = ensureAudio();
-    var button = document.getElementById("sound-toggle");
-    if (!engine) return;
-    soundOn = on;
-    if (button) paintSoundButton(button, on);
-    try { sessionStorage.setItem("akhanda-sound", on ? "on" : "off"); } catch (error) {}
-    if (on) {
-      var start = function () {
-        engine.master.gain.cancelScheduledValues(engine.context.currentTime);
-        engine.master.gain.linearRampToValueAtTime(0.42, engine.context.currentTime + 0.8);
-      };
-      if (engine.context.state === "suspended") {
-        engine.context.resume().then(start);
-      } else {
-        start();
-      }
-    } else {
-      engine.master.gain.cancelScheduledValues(engine.context.currentTime);
-      engine.master.gain.linearRampToValueAtTime(0, engine.context.currentTime + 0.25);
-    }
-  }
-
-  if (hero) {
-    var themeButton = document.getElementById("darkmode-button");
-    if (themeButton && !document.getElementById("sound-toggle")) {
-      var soundButton = document.createElement("button");
-      soundButton.id = "sound-toggle";
-      soundButton.type = "button";
-      paintSoundButton(soundButton, false);
-      themeButton.parentNode.insertBefore(soundButton, themeButton);
-      soundButton.addEventListener("click", function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        setSound(!soundOn);
-      });
-    }
-    function armSound(event) {
-      if (event.target.closest && event.target.closest("#sound-toggle")) return;
-      document.removeEventListener("pointerdown", armSound);
-      var saved = "on";
-      try { saved = sessionStorage.getItem("akhanda-sound") || "on"; } catch (error) {}
-      if (saved !== "off" && !soundOn) setSound(true);
-    }
-    document.addEventListener("pointerdown", armSound);
-  }
 
   if (hero && hero.querySelector(".dev-slide")) {
     var slides = hero.querySelectorAll(".dev-slide");
     var tabs = hero.querySelectorAll(".dev-steps [role='tab']");
     var meter = hero.querySelector(".dev-meter span");
     var status = document.getElementById("dev-status");
+    var plain = document.getElementById("dev-plain");
+    var labels = ["Listening", "Showing the look", "Building it", "Going live"];
     var notes = [
-      "Shaping the brief",
-      "Assembling the interface",
-      "Writing the system",
-      "Shipping to production"
+      "We start by listening to what you need, and who it is for.",
+      "You see the screens before we build, so you can say what feels right.",
+      "We make the real app, website, or software, and you can check it as it grows.",
+      "We put it live for your customers, and we stay on after it launches."
     ];
     var slideIndex = 0;
     var dwell = 6400;
@@ -221,7 +63,8 @@
         tab.setAttribute("aria-selected", on ? "true" : "false");
         tab.tabIndex = on ? 0 : -1;
       });
-      if (status) status.textContent = notes[slideIndex];
+      if (status) status.textContent = labels[slideIndex];
+      if (plain) plain.textContent = notes[slideIndex];
       started = performance.now();
     }
 
@@ -232,15 +75,7 @@
     function playBuild(now) {
       var progress = Math.min(1, (now - started) / dwell);
       if (meter) meter.style.transform = "scaleX(" + progress + ")";
-      if (audio && soundOn) {
-        audio.analyser.getByteFrequencyData(audio.bins);
-        var sum = 0;
-        var count = Math.min(16, audio.bins.length);
-        for (var b = 0; b < count; b++) sum += audio.bins[b];
-        energy += ((sum / count) / 255 - energy) * 0.12;
-      } else {
-        energy += (0.16 - energy) * 0.04;
-      }
+      energy += (0.16 - energy) * 0.04;
       hero.style.setProperty("--beat", energy.toFixed(3));
       if (!reduceMotion && progress >= 1) showSlide(slideIndex + 1);
       requestAnimationFrame(playBuild);
@@ -405,4 +240,92 @@
       }, 420);
     });
   }
+
+  var chatAnswers = [
+    {
+      q: "What do you do?",
+      a: "We design and build websites, apps, and software. The work should look like your business, not a copy of everyone else's."
+    },
+    {
+      q: "How do we start?",
+      a: "You tell us what you need. We listen, show you how it will look, build it in steps you can review, then put it live."
+    },
+    {
+      q: "What is Estate Manager?",
+      a: "Estate Manager is our product for builders and real-estate companies. One login covers the site, materials, labour, leads, bookings, and payments."
+    },
+    {
+      q: "What can you build?",
+      a: "Mobile apps, websites, custom software, and digital marketing. Students can also join us for internships on real projects."
+    },
+    {
+      q: "Where are you?",
+      a: "6024, Roonghta shopping hub, Indira nagar tunnel, Nashik. Email info@akhanditsolutions.com or call +91 70216 58132."
+    },
+    {
+      q: "How do I get a quote?",
+      a: "Use Get Quotes in the menu, or send the contact form. Tell us what you want built and we will reply with a way to start."
+    }
+  ];
+
+  var chatRoot = document.createElement("div");
+  chatRoot.className = "ak-chat";
+  var chatToggle = document.createElement("button");
+  chatToggle.type = "button";
+  chatToggle.className = "ak-chat-toggle";
+  chatToggle.setAttribute("aria-expanded", "false");
+  chatToggle.setAttribute("aria-controls", "ak-chat-panel");
+  chatToggle.innerHTML = '<i class="bi bi-chat-dots-fill" aria-hidden="true"></i><span>Ask us</span>';
+  var chatPanel = document.createElement("div");
+  chatPanel.className = "ak-chat-panel";
+  chatPanel.id = "ak-chat-panel";
+  chatPanel.hidden = true;
+  var chatHead = document.createElement("div");
+  chatHead.className = "ak-chat-head";
+  chatHead.innerHTML = "<strong>Ask Akhand</strong><p>Pick a question. The answers are ready.</p>";
+  var chatClose = document.createElement("button");
+  chatClose.type = "button";
+  chatClose.className = "ak-chat-close";
+  chatClose.setAttribute("aria-label", "Close chat");
+  chatClose.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+  chatHead.appendChild(chatClose);
+  var chatLog = document.createElement("div");
+  chatLog.className = "ak-chat-log";
+  var hello = document.createElement("p");
+  hello.className = "ak-chat-bot";
+  hello.textContent = "Hello. I can answer the questions people usually ask before they call us.";
+  chatLog.appendChild(hello);
+  var chatList = document.createElement("div");
+  chatList.className = "ak-chat-list";
+  chatAnswers.forEach(function (item) {
+    var ask = document.createElement("button");
+    ask.type = "button";
+    ask.textContent = item.q;
+    ask.addEventListener("click", function () {
+      var mine = document.createElement("p");
+      mine.className = "ak-chat-me";
+      mine.textContent = item.q;
+      var reply = document.createElement("p");
+      reply.className = "ak-chat-bot";
+      reply.textContent = item.a;
+      chatLog.appendChild(mine);
+      chatLog.appendChild(reply);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    });
+    chatList.appendChild(ask);
+  });
+  chatPanel.appendChild(chatHead);
+  chatPanel.appendChild(chatLog);
+  chatPanel.appendChild(chatList);
+  chatRoot.appendChild(chatPanel);
+  chatRoot.appendChild(chatToggle);
+  document.body.appendChild(chatRoot);
+
+  function setChat(open) {
+    chatPanel.hidden = !open;
+    chatToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    chatRoot.classList.toggle("is-open", open);
+  }
+  chatToggle.addEventListener("click", function () { setChat(chatPanel.hidden); });
+  chatClose.addEventListener("click", function () { setChat(false); });
 })();

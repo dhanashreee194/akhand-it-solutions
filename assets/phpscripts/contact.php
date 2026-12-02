@@ -7,7 +7,7 @@
     */
     //this is your Email address
     //kinldy update your email here
-    $to = "sumit.navale9186@gmail.com"; 
+    $to = "info@akhanditsolutions.com"; 
     $from = $_POST['email']; 
     //this is the sender's Email address
     //this is firt name
