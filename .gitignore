@@ -1,0 +1,6 @@
+.DS_Store
+.dist/
+AkhandITSolutions-main.zip
+.env
+.env.*
+*.pem
